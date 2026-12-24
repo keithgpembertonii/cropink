@@ -117,6 +117,23 @@ Very little, on the four scrolls we tried. Same reader (argus v3), same labels, 
   below, on a different patch, so its score should not be set against the table line by line.
 - PHerc. 358 loses visible sharpness, more than its score suggests.
 
+## The public PHerc. 841 benchmark
+
+60,213 points on three hand checked segments, proposed by DeepakEz in [villa pull request 2877](https://github.com/ScrollPrize/villa/pull/2877),
+with no mesh used for reading. The score is the mean AUC of the three segments. We took the points from Y. Tang's version of the script.
+
+| Method, all with argus v3 | At the surface | Best within 4 voxels |
+|---|---|---|
+| [Y. Tang](https://github.com/yupengtang/vesuvius-3d-ink), released file | **0.876** | **0.878** |
+| **cropink, this version** | 0.862 | 0.868 |
+| [T. Ursin's ink3d](https://github.com/ToukoUrsin/ink3d) | 0.795 | 0.855 |
+| cropink, first version | 0.693 | 0.828 |
+
+The two rows of others are the numbers Y. Tang reports. Per segment, cropink scores 0.898, 0.863 and 0.825 at the surface; 94 to 99% of the
+points lie on a sheet it found. **Y. Tang's method scores higher.** Our first version did badly here because it wrote ink within one voxel of the sheet. We
+chose the fix on five other labelled sheets, listed under "The package itself", and then ran this benchmark once more. His settings, and T. Ursin's,
+were chosen partly on PHerc. 841, as both say. This is one scroll and six small tiles, so differences of 0.02 say little.
+
 ## The package itself, on a real scan
 
 We ran this package on one full box of PHerc. 1447, 774 by 465 by 678 voxels, with argus v3. It took 360 cubes and
