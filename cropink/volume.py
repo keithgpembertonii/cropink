@@ -1,0 +1,68 @@
+"""Slides 192 cubes over a box of the scan and blends their ink into one volume."""
+import time
+
+import numpy as np
+import torch
+
+from .readers import blend
+from .sheets import CORE0, S, STRIDE, crop_sheets, samp
+
+
+def origins(lo, hi):
+    """Cube corners whose central 96 cubes tile the box."""
+    ax = [np.arange(a - CORE0, b - CORE0, STRIDE) for a, b in zip(lo, hi)]
+    return np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
+
+
+def hann(n, device):
+    w = torch.hann_window(n + 2, periodic=False, device=device)[1:-1]
+    return torch.outer(w, w).clamp_min(1e-3)
+
+
+@torch.no_grad()
+def read_crop(cube, origin, centre, sheet_model, readers, thickness=1):
+    """One 192 cube (uint8 tensor) -> (ink sum, weight), each (192, 192, 192). Uses this cube and the centre line only."""
+    dev = cube.device
+    num, den = torch.zeros(S ** 3, device=dev), torch.zeros(S ** 3, device=dev)
+    ct = cube.float()
+    if not (ct > 0).any():
+        return num.view(S, S, S), den.view(S, S, S)
+    phase, band = sheet_model(ct)
+    T = readers[0].tile
+    sh = crop_sheets(ct, phase, band, origin, lambda z: tuple(np.ravel(centre(z))), spacing=48, T=T, keep_min=.3, hmax=80)
+    if sh is None:
+        return num.view(S, S, S), den.view(S, S, S)
+    planes = lambda o: samp(ct[None], sh["P"] + o * sh["N"])[..., 0].round()
+    mask = sh["ok"] & (planes(0.) > 0)
+    good = mask.float().mean((1, 2)) > .25
+    if not good.any():
+        return num.view(S, S, S), den.view(S, S, S)
+    sh = {k: v[good] for k, v in sh.items()}
+    mask = mask[good]
+    maps = [r(planes, mask) for r in readers]
+    ink = maps[0] if len(maps) == 1 else blend(maps)
+    w = hann(T, dev)[None] * mask
+    for t in range(-thickness, thickness + 1):
+        q = torch.floor(sh["P"] + t * sh["N"] + .5).long()   # round() sends every half to the even slice and leaves each other one empty
+        m = (w > 0) & (q >= 0).all(-1) & (q < S).all(-1)
+        i = ((q[..., 0] * S + q[..., 1]) * S + q[..., 2])[m]
+        den.index_add_(0, i, w[m])
+        num.index_add_(0, i, (w * ink)[m])
+    return num.view(S, S, S), den.view(S, S, S)
+
+
+def read_box(scan, centre, lo, hi, sheet_model, readers, device="cuda", say=print):
+    """uint8 ink volume (0 to 255) for lo <= zyx < hi. 0 also marks voxels that lie on no sheet."""
+    lo, hi = np.asarray(lo), np.asarray(hi)
+    num, den = np.zeros(hi - lo, np.float32), np.zeros(hi - lo, np.float32)
+    o, t0 = origins(lo, hi), time.time()
+    for n, c in enumerate(o):
+        cube = torch.from_numpy(scan.box(c, c + S, keep_from_z=c[0])).to(device)
+        a, w = (v.cpu().numpy() for v in read_crop(cube, c, centre, sheet_model, readers))
+        p, q = np.maximum(lo, c), np.minimum(hi, c + S)
+        big, small = tuple(slice(*t) for t in zip(p - lo, q - lo)), tuple(slice(*t) for t in zip(p - c, q - c))
+        num[big] += a[small]
+        den[big] += w[small]
+        if n % 50 == 49 or n + 1 == len(o):
+            say(f"{n + 1}/{len(o)} crops, {time.time() - t0:.0f} s")
+    return (np.where(den > 0, num / np.maximum(den, 1e-9), 0) * 255).round().astype(np.uint8)

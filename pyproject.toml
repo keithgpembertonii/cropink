@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cropink"
+version = "0.1.0"
+description = "Ink from raw Herculaneum scan crops, with no traced surface"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["numpy", "torch", "numcodecs", "tifffile"]
+
+[project.scripts]
+cropink = "cropink.cli:main"
+cropink-strip = "cropink.strip:main"
+
+[tool.setuptools]
+packages = ["cropink"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

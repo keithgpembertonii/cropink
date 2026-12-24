@@ -1,0 +1,14 @@
+torch
+numpy
+scipy
+tifffile
+imagecodecs
+opencv-python-headless
+numcodecs<0.16
+zarr<3
+matplotlib
+safetensors
+huggingface_hub
+einops
+timm
+pytest

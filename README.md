@@ -1,0 +1,167 @@
+# cropink
+
+Ink straight from raw scan crops of the Herculaneum scrolls, with no traced surface. Two tools:
+
+- **`cropink-strip`**: give it one point in a raw scan. It follows the papyrus sheet through that point, draws the ink on it, and
+  saves the sheet as a tifxyz surface for VC3D.
+- **`cropink`**: reads a whole box of scan into a 3D ink volume.
+
+## From one point to a strip
+
+![1.67 square cm of PHerc. 1447 from one point](images/wide_1447.jpg)
+
+PHerc. 1447, wrap 58, from the single point z 13542, y 2467, x 3872. The walk covered **1.67 square cm** in 700 cubes. Afterwards we
+compared it with the published trace of that wrap: 94% of it lies on the wrap, and the ink scores AUC 0.903 against the label. A lambda
+and a kappa stand out, where the label has them. The delta at the bottom is broken up, the letters at both edges are partial, and there
+are other marks around them, several in the band above the writing, which the label does not judge.
+
+This text was already read by others. We chose the starting point on labelled ink, as a test.
+
+## Checked on eight labelled sheets of seven scrolls
+
+Two random starting points on labelled ink per sheet, one setting for all. The labels and the traced surface were used only to pick
+the points and to score. Both columns use the same reader (argus v3) on the same pixels.
+
+| Sheet | AUC, one point to strip | AUC, traced surface | On the labelled sheet | Area covered |
+|---|---|---|---|---|
+| PHerc. 1447, wrap 58 | 0.964 | 0.965 | 100% | 58% |
+| PHerc. 1447, wrap 60 | 0.865 | 0.889 | 100% | 97% |
+| PHerc. 343 | 0.915 | 0.905 | 98% | 39% |
+| PHerc. 306B | 0.902 | 0.923 | 100% | 87% |
+| PHerc. 841 | 0.835 | 0.837 | 77% | 47% |
+| PHerc. 846B | 0.783 | 0.797 | 93% | 76% |
+| PHerc. 846A | 0.530 | 0.676 | 54% | 50% |
+| PHerc. 358 | no score | no score | 98%, one strip | 74%, one strip |
+
+![Five strips next to the traced surface and the label](images/strips_labelled.png)
+
+One strip each from five of the scrolls, picked by us as clear examples. Black means no answer, or in the label, not judged.
+
+On six of the eight sheets the strip reads within 0.024 of the traced surface. **It fails on PHerc. 846A**, where it leaves the sheet
+about half the time. On PHerc. 841 it leaves the sheet about a quarter of the time. One of the two PHerc. 358 strips stopped at its
+first cube, and the other landed only on pixels labelled as ink, so neither gives an AUC. AUC is counted only where strip and labelled
+sheet agree, so read it together with the "on the labelled sheet" column, which compares pixels within 5 voxels of that sheet with
+pixels directly above or below it by 7 or more. Two strips a sheet is a small sample. The reader's makers trained it on other sheets of
+some of these collections; PHerc. 1447 and 841 were not among them.
+
+A strip takes two to three minutes on an Nvidia L4 with both the true and the reversed layer order; the tool reads the reversed order
+only with `--check`. An earlier version, with steps of 72 voxels, covered 49% on three PHerc. 1447 points where this one covers 74%.
+
+**Finding where to start is not solved.** We read 1,200 random cubes over 20 scrolls. The ink score did not separate the scrolls that
+have been read from those that have not, and it missed the mark we had set in advance on labelled PHerc. 841 (rank correlation 0.32,
+mark 0.50).
+
+**Use `--check`.** It reads the strip again with the layers reversed. Ink lies on one face, so a mark that shows both ways is a false
+alarm. It is a hint and no more. On the big strip above, 40% of the ink also showed up reversed, in a stretch where the letters are real.
+
+**A result that may save someone time.** We fine tuned argus v3 on 11,949 patches from hand labelled sheets of six collections, chose the
+checkpoint on PHerc. 343, 306B and 358, and tested once on PHerc. 1447 and 841. It did not help: mean AUC 0.821 against 0.823 before.
+
+**What is new here and what is not.** Growing a sheet from a seed is not new: see GrowPatch in VC3D and M. Nestorović's seeded sheet
+growing. Reading ink in 3D without a mesh is not new either: see Y. Tang's and B. Green's vesuvius-3d-ink, T. Ursin's ink3d, Grudgeboy's incrop-3d-ink, ericnyt's
+vesuvius-3d-recto-stos and forrest's ink96 volumes. For a finished 3D ink volume of PHerc. 1447 or 841, use Y. Tang's downloads. We have not found another
+tool that goes from one raw scan point to both a sheet and its ink in one step, without a surface prediction volume.
+
+Every surface ink reader needs someone, or something, to trace the sheet first. cropink takes a box of raw scan and the
+scroll's centre line. Inside each 192 voxel cube (1.7 mm) it finds the sheets, shows them to a surface ink reader, and
+writes the answer back as a 3D ink volume.
+
+## Does it lose ink compared with a traced surface?
+
+Very little, on the four scrolls we tried. Same reader (argus v3), same labels, same pixels:
+
+| Scroll | On a traced surface (AUC) | Inside crops (AUC) | Difference |
+|---|---|---|---|
+| PHerc. 211 | 0.941 | 0.917 | 0.024 |
+| PHerc. 358 | 0.987 | 0.964 | 0.024 |
+| PHerc. 841 | 0.918 | 0.916 | 0.001 |
+| PHerc. 1447, wrap 58 | 0.839 | 0.825 | 0.014 |
+
+![PHerc. 1447](images/1447.jpg)
+![PHerc. 841](images/0841.jpg)
+![PHerc. 358](images/0358.jpg)
+![PHerc. 211](images/0211.jpg)
+
+## What these numbers do not show
+
+- **They compare crops with traced surfaces, and nothing else.** The labels are too tied to the readers to rank readers:
+  PHerc. 211 is scored against the Studio model's own map, the PHerc. 358 labels were proposed by Studio and reader v3,
+  and the PHerc. 1447 labels were drawn with v8in as a guide. J. Chen has cautioned against 3D use of his PHerc. 841 labels.
+- **No new letters.** Text that is hard to read on the traced surface is hard to read here.
+- **One small area per scroll**, 242 to 460 cubes each, chosen where labels exist. The traced surface was used only to
+  choose which cubes and sheets to compute and score.
+- **The table comes from our research script.** This package is the same method cleaned up. Its own real scan check is
+  below, on a different patch, so its score should not be set against the table line by line.
+- PHerc. 358 loses visible sharpness, more than its score suggests.
+
+## The package itself, on a real scan
+
+We ran this package on one full box of PHerc. 1447, 774 by 465 by 678 voxels, with argus v3. It took 360 cubes and
+9.5 minutes on one Nvidia L4. No traced surface went into the reading.
+
+Afterwards we looked the finished volume up along the traced surface of wrap 58. It had an answer for 96.7% of the usable
+pixels, and scored **AUC 0.818** against the labels (475,710 pixels, 40% labelled ink).
+
+![Labels above, cropink below](images/package_1447.jpg)
+
+Labels above, cropink below, contrast stretched. The long diagonal stroke at right and several shorter ones land where
+the label has them. Other strokes are faint or missing, and this patch is not readable as letters on its own.
+
+![One slice of the scan with ink in red](images/package_slice.jpg)
+
+One slice of the same box, ink in red. It follows the sheets, including sheets nobody has traced here. We have no labels for
+those, so we cannot say how much of that red is right.
+
+This is one patch, placed where wrap 58 has the most labelled ink. The check called the package from Python; the
+command line below wraps the same functions.
+
+## Use
+
+You need Linux, git, an Nvidia card and Python 3.12 or 3.13. We tested these exact steps in an empty container with an L4 (Python 3.12):
+setup took 94 seconds.
+
+```bash
+python -m venv env && . env/bin/activate
+./setup.sh
+cropink-strip --scroll PHerc1447 --point 13542 2467 3872 --out strip
+```
+
+`--scroll` finds the scan and the centre line by name, and the two networks are downloaded on first use. To use your own files, give
+`--volume`, `--centre`, `--sheets` and `--reader` instead. For the big strip above add `--half 900 1100 --limit 700 --check`; it took 24
+minutes on an L4.
+
+A box instead of a strip, the one checked above:
+
+```bash
+cropink --scroll PHerc1447 --box 13128 13902 2377 2842 2758 3436 --out ink.npy
+```
+
+Repeat `--reader` to blend several readers. The output is a uint8 volume, 0 to 255, aligned with the box.
+
+A strip writes `x.tif`, `y.tif`, `z.tif` and `meta.json` (one grid point every 20 voxels), and `papyrus.tif` and `ink.tif` at one pixel per voxel (with `--check` also `ink_reversed.tif`).
+
+## How it works
+
+1. The organisers' `winding_surface_model_v3` gives each cube a phase whose whole numbers are the sheets.
+2. Each sheet is followed as a height map over a flat tile, up to 192 pixels wide.
+3. The reader sees 17 layers across the sheet, in three passes with shifted depth and turned tiles.
+4. Its answer is written back within one voxel of the sheet. Overlapping cubes are averaged.
+
+For a strip, step 2 starts from one sheet only. The next cube is centred on the sheet at the nearest gap. A new tile is kept when it
+passes within 3.5 voxels of the sheet so far and agrees with it to 6 voxels where they overlap; otherwise the walk goes round it.
+
+One fixed setting is used for every scroll. Each cube is processed on its own, using only its own voxels and the centre line.
+
+## Tests
+
+`python -m pytest` builds a made up scroll, paints ink on one sheet, and checks that it comes back there and on no other, that a strip
+stays on its sheet, and that the saved surface faces the right way.
+
+## Built on
+
+winding_surface_model_v3, the ink_9um network and villa (Vesuvius Challenge team), argus v3 (R. Conte), reader v3
+(D. Russo), vesuvius-windsync (M. Yalcin), HercuLabels (Dreamskid) and the label authors named above, PHerc. 1447 labels
+and surfaces (Y. Nader), centre lines (A. Drobkov, ericnyt). Scan data: Vesuvius Challenge open data, CC BY-NC 4.0; the
+images here fall under that licence.
+
+Code: MIT.
