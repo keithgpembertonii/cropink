@@ -13,6 +13,7 @@ dependencies = ["numpy", "torch", "numcodecs", "tifffile"]
 [project.scripts]
 cropink = "cropink.cli:main"
 cropink-strip = "cropink.strip:main"
+cropink-volume = "cropink.whole:main"
 
 [tool.setuptools]
 packages = ["cropink"]

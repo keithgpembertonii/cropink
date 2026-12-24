@@ -1,10 +1,11 @@
 # cropink
 
-Ink straight from raw scan crops of the Herculaneum scrolls, with no traced surface. Two tools:
+Ink straight from raw scan crops of the Herculaneum scrolls, with no traced surface. Three tools:
 
 - **`cropink-strip`**: give it one point in a raw scan. It follows the papyrus sheet through that point, draws the ink on it, and
   saves the sheet as a tifxyz surface for VC3D.
-- **`cropink`**: reads a whole box of scan into a 3D ink volume.
+- **`cropink`**: reads a box of scan into a 3D ink volume.
+- **`cropink-volume`**: does the same for a whole scroll or a range of slices, straight to an OME zarr.
 
 ## From one point to a strip
 
@@ -15,7 +16,24 @@ compared it with the published trace of that wrap: 94% of it lies on the wrap, a
 and a kappa stand out, where the label has them. The delta at the bottom is broken up, the letters at both edges are partial, and there
 are other marks around them, several in the band above the writing, which the label does not judge.
 
-This text was already read by others. We chose the starting point on labelled ink, as a test.
+The same command, with the same settings, on two more scrolls:
+
+![PHerc. 343 and PHerc. 306B, each from one point](images/wide_343_306B.jpg)
+
+| Scroll | Start (z, y, x) | Area | On the traced sheet | Ink AUC against the hand label |
+|---|---|---|---|---|
+| PHerc. 1447, wrap 58 | 13542, 2467, 3872 | 1.67 square cm | 94% | 0.903 |
+| PHerc. 343 | 10486, 4587, 5808 | 1.31 square cm | 94% | 0.944 |
+| PHerc. 306B | 9575, 3111, 3513 | 1.59 square cm | 98% | 0.939 |
+
+These texts were already read by others. We chose the starting points on labelled ink, as a test. When we started from random points
+instead, on PHerc. 1447 and 343, six strips showed no letters we could read.
+
+**A tall strip.** From the same point on PHerc. 1447, a narrow strip of 750 cubes ran 3,680 slices (3.2 cm) up and down the wrap in 19
+minutes. Where the published trace of wrap 58 exists, 94% of the strip lies on it, at least 80% in every stretch of 200 slices, and none
+of it on wrap 60. That includes slices 12,000 to 13,600, where our own attempt to fit the whole scroll at once had failed.
+
+![The tall strip, turned on its side: papyrus below, ink above](images/tall_1447.jpg)
 
 ## Checked on eight labelled sheets of seven scrolls
 
@@ -135,6 +153,16 @@ A box instead of a strip, the one checked above:
 ```bash
 cropink --scroll PHerc1447 --box 13128 13902 2377 2842 2758 3436 --out ink.npy
 ```
+
+A range of slices, or a whole scroll, written block by block so that it can stop, resume and be shared between machines:
+
+```bash
+cropink-volume --scroll PHerc1447 --z 13920 14304 --out ink.zarr
+cropink-volume --scroll PHerc1203 --top-third --part 1/4 --out ink.zarr
+```
+
+Our tests check that it writes the same volume as the box reader. At the speed we measured on an L4, about 1.6 seconds a cube, a whole
+scroll would take hundreds of hours. For a finished volume of PHerc. 1447 or 841 use Y. Tang's (see below).
 
 Repeat `--reader` to blend several readers. The output is a uint8 volume, 0 to 255, aligned with the box.
 
