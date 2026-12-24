@@ -164,7 +164,7 @@ cropink-volume --scroll PHerc1447 --z 13920 14304 --out ink.zarr
 cropink-volume --scroll PHerc1203 --top-third --part 1/4 --out ink.zarr
 ```
 
-Our tests check that it writes the same volume as the box reader. At the speed we measured on an L4, about 1.6 seconds a cube, a whole
+On a real block of PHerc. 1447 it agrees with the box reader (correlation 0.993 where both answer). At the speed we measured on an L4, about 1.6 seconds a cube, a whole
 scroll would take hundreds of hours. For a finished volume of PHerc. 1447 or 841 use Y. Tang's (see below).
 
 Repeat `--reader` to blend several readers. The output is a uint8 volume, 0 to 255, aligned with the box.
