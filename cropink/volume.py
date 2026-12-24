@@ -20,8 +20,9 @@ def hann(n, device):
 
 
 @torch.no_grad()
-def read_crop(cube, origin, centre, sheet_model, readers, thickness=1):
-    """One 192 cube (uint8 tensor) -> (ink sum, weight), each (192, 192, 192). Uses this cube and the centre line only."""
+def read_crop(cube, origin, centre, sheet_model, readers, reach=8, sigma=2.5):
+    """One 192 cube (uint8 tensor) -> (ink sum, weight), each (192, 192, 192). Uses this cube and the centre line only.
+    Ink is written up to `reach` voxels either side of its sheet, fading with distance, so the nearest sheet decides each voxel."""
     dev = cube.device
     num, den = torch.zeros(S ** 3, device=dev), torch.zeros(S ** 3, device=dev)
     ct = cube.float()
@@ -42,12 +43,13 @@ def read_crop(cube, origin, centre, sheet_model, readers, thickness=1):
     maps = [r(planes, mask) for r in readers]
     ink = maps[0] if len(maps) == 1 else blend(maps)
     w = hann(T, dev)[None] * mask
-    for t in range(-thickness, thickness + 1):
+    for t in range(-reach, reach + 1):
+        fade = float(np.exp(-t * t / (2 * sigma ** 2)))
         q = torch.floor(sh["P"] + t * sh["N"] + .5).long()   # round() sends every half to the even slice and leaves each other one empty
         m = (w > 0) & (q >= 0).all(-1) & (q < S).all(-1)
         i = ((q[..., 0] * S + q[..., 1]) * S + q[..., 2])[m]
-        den.index_add_(0, i, w[m])
-        num.index_add_(0, i, (w * ink)[m])
+        den.index_add_(0, i, fade * w[m])
+        num.index_add_(0, i, fade * (w * ink)[m])
     return num.view(S, S, S), den.view(S, S, S)
 
 

@@ -133,6 +133,11 @@ the label has them. Other strokes are faint or missing, and this patch is not re
 One slice of the same box, ink in red. It follows the sheets, including sheets nobody has traced here. We have no labels for
 those, so we cannot say how much of that red is right.
 
+That run, and the two pictures, used an earlier setting that wrote ink within one voxel of the sheet. We changed it after testing
+eight settings on ten small windows of five labelled sheets (PHerc. 1447 wraps 58 and 60, 343, 306B and 846B). Looked up exactly on
+the traced surface, the mean AUC rose from 0.671 to 0.798. Four sheets gained 0.05 to 0.30 and PHerc. 343 lost 0.005. The strips
+above do not use this step.
+
 This is one patch, placed where wrap 58 has the most labelled ink. The check called the package from Python; the
 command line below wraps the same functions.
 
@@ -177,7 +182,7 @@ A strip writes `x.tif`, `y.tif`, `z.tif` and `meta.json` (one grid point every 2
 1. The organisers' `winding_surface_model_v3` gives each cube a phase whose whole numbers are the sheets.
 2. Each sheet is followed as a height map over a flat tile, up to 192 pixels wide.
 3. The reader sees 17 layers across the sheet, in three passes with shifted depth and turned tiles.
-4. Its answer is written back within one voxel of the sheet. Overlapping cubes are averaged.
+4. Its answer is written back up to 8 voxels either side of the sheet, fading with distance. Overlapping cubes are averaged.
 
 For a strip, step 2 starts from one sheet only. The next cube is centred on the sheet at the nearest gap. A new tile is kept when it
 passes within 3.5 voxels of the sheet so far and agrees with it to 6 voxels where they overlap; otherwise the walk goes round it.
