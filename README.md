@@ -33,6 +33,9 @@ instead, on PHerc. 1447 and 343, six strips showed no letters we could read.
 minutes. Where the published trace of wrap 58 exists, 94% of the strip lies on it, at least 80% in every stretch of 200 slices, and none
 of it on wrap 60. That includes slices 12,000 to 13,600, where our own attempt to fit the whole scroll at once had failed.
 
+A second tall strip, started on wrap 60, ran 2,558 slices (2.2 cm) before it stopped short of the height we asked for. 94% of it lies on
+the published trace of wrap 60 and none on wrap 58. One stretch, slices 12,800 to 13,000, is weaker at 64%, and its ink AUC is 0.741.
+
 ![The tall strip, turned on its side: papyrus below, ink above](images/tall_1447.jpg)
 
 ## Checked on eight labelled sheets of seven scrolls
