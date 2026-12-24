@@ -4,7 +4,7 @@ Ink straight from raw scan crops of the Herculaneum scrolls, with no traced surf
 
 - **`cropink-strip`**: give it one point in a raw scan. It follows the papyrus sheet through that point, draws the ink on it, and
   saves the sheet as a tifxyz surface for VC3D.
-- **`cropink`**: reads a box of scan into a 3D ink volume.
+- **`cropink`**: reads a box of scan into a 3D ink volume. No sheet model and no traced surface needed.
 - **`cropink-volume`**: does the same for a whole scroll or a range of slices, straight to an OME zarr.
 
 ## From one point to a strip
@@ -86,7 +86,7 @@ vesuvius-3d-recto-stos and forrest's ink96 volumes. For a finished 3D ink volume
 tool that goes from one raw scan point to both a sheet and its ink in one step, without a surface prediction volume.
 
 Every surface ink reader needs someone, or something, to trace the sheet first. cropink takes a box of raw scan and the
-scroll's centre line. Inside each 192 voxel cube (1.7 mm) it finds the sheets, shows them to a surface ink reader, and
+scroll's centre line. Inside each cube, at most 2.4 mm wide, it finds the sheets, shows them to a surface ink reader, and
 writes the answer back as a 3D ink volume.
 
 ## Does it lose ink compared with a traced surface?
@@ -124,15 +124,21 @@ with no mesh used for reading. The score is the mean AUC of the three segments. 
 
 | Method, all with argus v3 | At the surface | Best within 4 voxels |
 |---|---|---|
-| [Y. Tang](https://github.com/yupengtang/vesuvius-3d-ink), released file | **0.876** | **0.878** |
-| **cropink, this version** | 0.862 | 0.868 |
+| **cropink 0.2, `--method grain`** | **0.878** | **0.882** |
+| [Y. Tang](https://github.com/yupengtang/vesuvius-3d-ink), released file | 0.876 | 0.878 |
+| Y. Tang's setting, run by us beside ours | 0.874 | 0.879 |
+| cropink, `--method sheets` | 0.862 | 0.868 |
 | [T. Ursin's ink3d](https://github.com/ToukoUrsin/ink3d) | 0.795 | 0.855 |
 | cropink, first version | 0.693 | 0.828 |
 
-The two rows of others are the numbers Y. Tang reports. Per segment, cropink scores 0.898, 0.863 and 0.825 at the surface; 94 to 99% of the
-points lie on a sheet it found. **Y. Tang's method scores higher.** Our first version did badly here because it wrote ink within one voxel of the sheet. We
-chose the fix on five other labelled sheets, listed under "The package itself", and then ran this benchmark once more. His settings, and T. Ursin's,
-were chosen partly on PHerc. 841, as both say. This is one scroll and six small tiles, so differences of 0.02 say little.
+**Most of the first row is Y. Tang's work.** His method fills each cube with surfaces that follow the grain of the papyrus and reads every one. We
+kept it, and changed how a tile is read: he averages it with its half turn, we add the two mirror images. That scored higher than his setting on
+all three segments, by both measures. The lead is 0.002 to 0.004, and he puts the uncertainty between two readers at 0.02 to 0.03, so call it level.
+
+How we got there: eight ways of reading, fifteen new windows on five other labelled sheets, and a rule written down first (0.005 better on average,
+and better on four of five sheets). Only the four views met it, with 0.775 against 0.769, and nearly all of that came from two sheets. Then one
+try on this benchmark. Adding reader v4, or averaging with our own sheet finder, did not meet the rule. His settings, and T. Ursin's, were chosen
+partly on PHerc. 841, as both say. The rows of others are the numbers Y. Tang reports. This is one scroll and six small tiles.
 
 ## The package itself, on a real scan
 
@@ -152,7 +158,7 @@ the label has them. Other strokes are faint or missing, and this patch is not re
 One slice of the same box, ink in red. It follows the sheets, including sheets nobody has traced here. We have no labels for
 those, so we cannot say how much of that red is right.
 
-That run, and the two pictures, used an earlier setting that wrote ink within one voxel of the sheet. We changed it after testing
+That run, and the two pictures, used what is now `--method sheets`, in an earlier setting that wrote ink within one voxel of the sheet. We changed it after testing
 eight settings on ten small windows of five labelled sheets (PHerc. 1447 wraps 58 and 60, 343, 306B and 846B). Looked up exactly on
 the traced surface, the mean AUC rose from 0.671 to 0.798. Four sheets gained 0.05 to 0.30 and PHerc. 343 lost 0.005. The strips
 above do not use this step.
@@ -189,8 +195,11 @@ cropink-volume --scroll PHerc1447 --z 13920 14304 --out ink.zarr
 cropink-volume --scroll PHerc1203 --top-third --part 1/4 --out ink.zarr
 ```
 
-On a real block of PHerc. 1447 it agrees with the box reader (correlation 0.993 where both answer). At the speed we measured on an L4, about 1.6 seconds a cube, a whole
-scroll would take hundreds of hours. For a finished volume of PHerc. 1447 or 841 use Y. Tang's (see below).
+With `--method sheets` a real block of PHerc. 1447 agreed with the box reader (correlation 0.993 where both answer). At the speed we measured on
+an L4, 2 seconds a cube with `--method grain`, a whole scroll takes many hours, so share it with `--part`. For a finished volume of PHerc. 1447 or 841 use Y. Tang's (see below).
+
+Both commands find the sheets with `--method grain`, which needs no sheet model. `--method sheets` is our older way, through the organisers'
+winding_surface_model_v3. `--fast` reads two views instead of four, which is Y. Tang's setting.
 
 Repeat `--reader` to blend several readers. The output is a uint8 volume, 0 to 255, aligned with the box.
 
@@ -198,10 +207,21 @@ A strip writes `x.tif`, `y.tif`, `z.tif` and `meta.json` (one grid point every 2
 
 ## How it works
 
-1. The organisers' `winding_surface_model_v3` gives each cube a phase whose whole numbers are the sheets.
+A volume, with `--method grain`:
+
+1. In each 256 voxel cube (2.2 to 2.4 mm) the structure tensor of the scan gives the direction the papyrus runs in.
+2. A stack of surfaces, one every 4 voxels, follows that direction through the cube.
+3. The reader sees 17 layers around each surface, in four views: as is, turned, mirrored, and both.
+4. The answers go back to the voxels between the surfaces. Cubes overlap by half and are averaged with a fixed window.
+
+The scroll's centre line is used only to tell the inner side of a sheet from the outer one.
+
+A strip, or a volume with `--method sheets`:
+
+1. The organisers' `winding_surface_model_v3` gives each 192 voxel cube a phase whose whole numbers are the sheets.
 2. Each sheet is followed as a height map over a flat tile, up to 192 pixels wide.
 3. The reader sees 17 layers across the sheet, in three passes with shifted depth and turned tiles.
-4. Its answer is written back up to 8 voxels either side of the sheet, fading with distance. Overlapping cubes are averaged.
+4. For a volume, its answer is written back up to 8 voxels either side of the sheet, fading with distance. Overlapping cubes are averaged.
 
 For a strip, step 2 starts from one sheet only. The next cube is centred on the sheet at the nearest gap. A new tile is kept when it
 passes within 3.5 voxels of the sheet so far and agrees with it to 6 voxels where they overlap; otherwise the walk goes round it.
@@ -215,9 +235,9 @@ stays on its sheet, and that the saved surface faces the right way.
 
 ## Built on
 
-winding_surface_model_v3, the ink_9um network and villa (Vesuvius Challenge team), argus v3 (R. Conte), reader v3
+Y. Tang's vesuvius-3d-ink (MIT, see `LICENSE.tang`), winding_surface_model_v3, the ink_9um network and villa (Vesuvius Challenge team), argus v3 (R. Conte), reader v3
 (D. Russo), vesuvius-windsync (M. Yalcin), HercuLabels (Dreamskid) and the label authors named above, PHerc. 1447 labels
 and surfaces (Y. Nader), centre lines (A. Drobkov, ericnyt). Scan data: Vesuvius Challenge open data, CC BY-NC 4.0; the
 images here fall under that licence.
 
-Code: MIT.
+Code: MIT. `cropink/grain.py` is adapted from Y. Tang's `ink3d_lift.py`, also MIT.

@@ -1,16 +1,39 @@
-"""Slides 192 cubes over a box of the scan and blends their ink into one volume."""
+"""Slides cubes over a box of the scan and blends their ink into one volume."""
 import time
+from collections import namedtuple
 
 import numpy as np
 import torch
 
+from . import grain
 from .readers import blend
 from .sheets import CORE0, S, STRIDE, crop_sheets, samp
 
 
-def origins(lo, hi):
+Method = namedtuple("Method", "name read size step before")   # read(cube, origin, centre); cubes start `before` ahead of a multiple of `step`
+
+
+def by_grain(readers, views=4):
+    """No sheet model: surfaces follow the grain of the papyrus, tiles are read four ways."""
+    return Method("grain", lambda cube, o, centre: grain.read_crop(cube, o, centre, readers, views), grain.S, grain.STRIDE, grain.CORE0)
+
+
+def by_sheets(sheet_model, readers):
+    """Sheets come from the organisers' winding_surface_model_v3."""
+    return Method("sheets", lambda cube, o, centre: read_crop(cube, o, centre, sheet_model, readers), S, STRIDE, CORE0)
+
+
+def origins(lo, hi, before=CORE0, step=STRIDE):
     """Cube corners whose central 96 cubes tile the box."""
-    ax = [np.arange(a - CORE0, b - CORE0, STRIDE) for a, b in zip(lo, hi)]
+    ax = [np.arange(a - before, b - before, step) for a, b in zip(lo, hi)]
+    return np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
+
+
+def lattice(lo, hi, m):
+    """Corners of every cube that touches the box. The grid is fixed to the scan, so a voxel gets the same answer whatever box it is asked in."""
+    if m.name == "sheets":
+        return origins(lo, hi)
+    ax = [np.arange((a // m.step - m.size // m.step + 1) * m.step - m.before, b, m.step) for a, b in zip(lo, hi)]
     return np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
 
 
@@ -53,18 +76,23 @@ def read_crop(cube, origin, centre, sheet_model, readers, reach=8, sigma=2.5):
     return num.view(S, S, S), den.view(S, S, S)
 
 
-def read_box(scan, centre, lo, hi, sheet_model, readers, device="cuda", say=print):
-    """uint8 ink volume (0 to 255) for lo <= zyx < hi. 0 also marks voxels that lie on no sheet."""
+def read_box(scan, centre, lo, hi, method, device="cuda", say=print):
+    """uint8 ink volume (0 to 255) for lo <= zyx < hi. 0 also marks voxels without an answer."""
     lo, hi = np.asarray(lo), np.asarray(hi)
     num, den = np.zeros(hi - lo, np.float32), np.zeros(hi - lo, np.float32)
-    o, t0 = origins(lo, hi), time.time()
+    o, t0, size = lattice(lo, hi, method), time.time(), method.size
     for n, c in enumerate(o):
-        cube = torch.from_numpy(scan.box(c, c + S, keep_from_z=c[0])).to(device)
-        a, w = (v.cpu().numpy() for v in read_crop(cube, c, centre, sheet_model, readers))
-        p, q = np.maximum(lo, c), np.minimum(hi, c + S)
-        big, small = tuple(slice(*t) for t in zip(p - lo, q - lo)), tuple(slice(*t) for t in zip(p - c, q - c))
-        num[big] += a[small]
-        den[big] += w[small]
+        ct = scan.box(c, c + size, keep_from_z=c[0])
+        if method.name == "sheets" or (ct > 0).mean() >= .05:
+            a, w = (v.cpu().numpy() for v in method.read(torch.from_numpy(ct).to(device), c, centre))
+            p, q = np.maximum(lo, c), np.minimum(hi, c + size)
+            big, small = tuple(slice(*t) for t in zip(p - lo, q - lo)), tuple(slice(*t) for t in zip(p - c, q - c))
+            num[big] += a[small]
+            den[big] += w[small]
         if n % 50 == 49 or n + 1 == len(o):
-            say(f"{n + 1}/{len(o)} crops, {time.time() - t0:.0f} s")
-    return (np.where(den > 0, num / np.maximum(den, 1e-9), 0) * 255).round().astype(np.uint8)
+            say(f"{n + 1}/{len(o)} cubes, {time.time() - t0:.0f} s")
+    return finish(num, den)
+
+
+def finish(num, den):
+    return (np.where(den > 1e-6, num / np.maximum(den, 1e-9), 0) * 255).round().astype(np.uint8)

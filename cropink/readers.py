@@ -41,6 +41,14 @@ class NineMicron:
         self.use = self.passes if tta else self.passes[:1]
 
     @torch.no_grad()
+    def tiles(self, x):
+        """Ink probability (N, H, W) of tiles that are already scaled, (N, 17, H, W)."""
+        with torch.autocast(self.dev.type, dtype=torch.bfloat16, enabled=self.dev.type == "cuda"):
+            o = self.net(x[:, None])["ink"]
+        o = torch.sigmoid((o[0] if isinstance(o, (list, tuple)) else o).float())
+        return (F.interpolate(o, x.shape[-2:], mode="bilinear") if o.shape[-2:] != x.shape[-2:] else o)[:, 0]
+
+    @torch.no_grad()
     def __call__(self, planes, mask):
         total = 0.
         for shift, turn in self.use:

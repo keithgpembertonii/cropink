@@ -35,7 +35,11 @@ def weights(name):
     return p
 
 
-def add_arguments(ap):
+def add_arguments(ap, method=None):
+    """`method` is the default way to find the sheets, for the commands that offer a choice."""
+    if method:
+        ap.add_argument("--method", choices=["grain", "sheets"], default=method,
+                        help="grain needs no sheet model; sheets uses the organisers' winding_surface_model_v3")
     ap.add_argument("--scroll", help="a scroll by name, such as PHerc1447: finds its scan and centre line")
     ap.add_argument("--volume", help="folder or url of an OME zarr scan at 8.6 to 9.4 microns, instead of --scroll")
     ap.add_argument("--centre", help="the scroll's centre line (umbilicus) json, instead of --scroll")
@@ -55,6 +59,7 @@ def resolve(ap, a):
         a.volume, a.centre = a.volume or volume, a.centre or centre
     if not (a.volume and a.centre):
         ap.error("give --scroll, or both --volume and --centre")
-    a.sheets = a.sheets or weights("winding_surface_model_v3.pt")
+    if getattr(a, "method", "sheets") == "sheets":
+        a.sheets = a.sheets or weights("winding_surface_model_v3.pt")
     a.reader = a.reader or [weights("argus-v3.pth")]
     return um
