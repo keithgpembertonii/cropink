@@ -142,6 +142,7 @@ You need Linux, git, an Nvidia card and Python 3.12 or 3.13. We tested these exa
 setup took 94 seconds.
 
 ```bash
+git clone https://github.com/keithgpembertonii/cropink && cd cropink
 python -m venv env && . env/bin/activate
 ./setup.sh
 cropink-strip --scroll PHerc1447 --point 13542 2467 3872 --out strip
