@@ -1,8 +1,8 @@
 """Reads boxes of a zarr scan, over http or from disk, holding only the chunks in use. Also reads centre line files.
 
 Two layouts: the plain zarr v2 of the first scans, and the sharded zarr v3 with vc-delta3d of the reconstructions of December 2026."""
+import gzip
 import json
-import struct
 import time
 import urllib.error
 import urllib.request
@@ -39,6 +39,12 @@ def fetch(url, tries=6, span=None):
     raise RuntimeError(f"download failed: {url}")
 
 
+
+def settings(raw):
+    """A json file of the bucket, which may be stored gzipped."""
+    return json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
+
+
 class Scan:
     def __init__(self, root, level=0):
         self.root = f"{str(root).rstrip('/')}/{level}/"
@@ -46,7 +52,7 @@ class Scan:
         raw = fetch(self.root + ".zarray")
         if raw is None:
             return self._open_v3()
-        meta = json.loads(raw)
+        meta = settings(raw)
         if len(set(meta["chunks"])) != 1 or np.dtype(meta["dtype"]) != np.uint8:
             raise ValueError("expected a uint8 zarr (v2) with cubic chunks")
         self.chunk, self.shape = meta["chunks"][0], np.array(meta["shape"])
@@ -61,7 +67,7 @@ class Scan:
         raw = fetch(self.root + "zarr.json")
         if raw is None:
             raise FileNotFoundError(f"no .zarray or zarr.json under {self.root}")
-        m = json.loads(raw)
+        m = settings(raw)
         c = m["codecs"][0]
         inner = c.get("configuration", {})
         if (m["data_type"], len(m["codecs"]), c["name"], [q["name"] for q in inner.get("codecs", [])], [q["name"] for q in inner.get("index_codecs", [])],

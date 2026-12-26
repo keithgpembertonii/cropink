@@ -7,7 +7,7 @@ import threading
 import numpy as np
 import pytest
 
-from cropink.scan import Scan
+from cropink.scan import Scan, settings
 
 delta = pytest.importorskip("vc_delta3d")
 
@@ -95,3 +95,8 @@ def test_v3_over_http(scan):
 def test_a_missing_scan_says_so(tmp_path):
     with pytest.raises(FileNotFoundError):
         Scan(tmp_path)
+
+
+def test_settings_may_be_gzipped():
+    import gzip
+    assert settings(gzip.compress(b'{"a": 1}')) == settings(b'{"a": 1}') == {"a": 1}
