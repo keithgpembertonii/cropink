@@ -140,6 +140,35 @@ and better on four of five sheets). Only the four views met it, with 0.775 again
 try on this benchmark. Adding reader v4, or averaging with our own sheet finder, did not meet the rule. His settings, and T. Ursin's, were chosen
 partly on PHerc. 841, as both say. The rows of others are the numbers Y. Tang reports. This is one scroll and six small tiles.
 
+## On a folded sheet
+
+The winners of the PHerc. 358 First Letters Prize followed one crumpled sheet through a fold and [published the surface](https://github.com/l-pommeret/PHerc0358-first-letters)
+(mesh X5c). We read the part with their four lines from raw crops with `--method grain`, and compared the result with their reader v3 map. Same reader (argus v3)
+on their surface and in our crops:
+
+| Part of the sheet | Area scored | On their surface (AUC) | Inside crops (AUC) | Grain within 30 degrees of the surface |
+|---|---|---|---|---|
+| Facing within 60 degrees of outward | 2.30 square cm | 0.997 | 0.981 | 97% |
+| Steep, 60 to 120 degrees | 1.15 square cm | 0.992 | 0.950 | 96% |
+
+The volume holds on where the sheet is steep. Telling each crop which side of the sheet faces out would raise the steep part to 0.968. **The strip does worse in the
+fold:** started where the sheet has turned over, two strips had 63% and 82% of the compared pixels on the right sheet, against 86% and 92% from ordinary spots nearby.
+The map is another model's answer, so these numbers show agreement and do not show that letters are right. Too little of the turned over part was read to score it.
+
+## The reconstructions of December 2026
+
+cropink reads the new scans (sharded zarr v3 with vc-delta3d) when you give `--volume` and `--centre`. Positions differ between the old and new scan of a scroll,
+by up to about 70 slices, so convert points, traces and centre lines first, for example with [vctomo-align](https://github.com/AndreasHad04/vctomo-align).
+
+Do they read better? Perhaps a little. Same spots, same labels, same reader, nothing retrained, on four sheets of PHerc. 1447 (two), 343 and 9B:
+
+| Run | Windows | Mean gain in AUC | 95% range | Sheets better | Windows better |
+|---|---|---|---|---|---|
+| First | 48 | 0.0128 | -0.0006 to 0.0263 | 3 of 4 | 30 |
+| Second, new spots only | 88 | 0.0101 | -0.0002 to 0.0209 | 4 of 4 | 58 |
+
+Both runs **missed** the rule we wrote first, which asked for a range above zero. We call the gain small and unproven.
+
 ## The package itself, on a real scan
 
 We ran this package on one full box of PHerc. 1447, 774 by 465 by 678 voxels, with argus v3. It took 360 cubes and
