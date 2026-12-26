@@ -12,3 +12,4 @@ huggingface_hub
 einops
 timm
 pytest
+vc-delta3d>=0.3.2; python_version >= "3.12"
